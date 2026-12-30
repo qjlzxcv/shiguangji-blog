@@ -1,0 +1,103 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import {
+  allPosts,
+  formatDate,
+  getAdjacentPosts,
+  getPostBySlug,
+  getRelatedPosts,
+} from '../../lib/posts';
+
+export function getStaticPaths() {
+  return allPosts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { prev, next } = getAdjacentPosts(post.slug);
+const related = getRelatedPosts(post);
+---
+
+<BaseLayout title={post.title} description={post.excerpt}>
+  <article class="surface-card">
+    <header class="article-header">
+      <nav class="breadcrumb" aria-label="面包屑">
+        <a href="/">首页</a><span>›</span>
+        <a href="/articles/">文章</a><span>›</span>
+        <a href={`/categories/${encodeURIComponent(post.category)}/`}>{post.category}</a>
+      </nav>
+      <h1 class="article-title">{post.title}</h1>
+      <div class="article-meta">
+        <span>📅 {formatDate(post.date)}</span>
+        <span>📁 <a href={`/categories/${encodeURIComponent(post.category)}/`}>{post.category}</a></span>
+        <span>⏱ 约 {post.readingTime} 分钟</span>
+        <span>✍ {post.wordCount} 字</span>
+      </div>
+    </header>
+
+    {post.cover && (
+      <div class="article-cover">
+        <img src={post.cover} alt={post.title} />
+      </div>
+    )}
+
+    <div class="article-layout">
+      <div class="prose" set:html={post.html} />
+
+      <aside class="toc-box">
+        {post.toc.length > 0 && (
+          <div class="widget">
+            <h3 class="widget-title">文章目录</h3>
+            <ul class="toc-list">
+              {post.toc.map((item) => (
+                <li><a class={`level-${item.level}`} href={`#${item.id}`}>{item.text}</a></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div style="margin-top:14px;">
+          <button class="filter-chip" id="copy-link" style="width:100%;">🔗 复制本文链接</button>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="article-footer">
+      {post.tags.length > 0 && (
+        <div class="post-tags" style="margin-bottom:20px;">
+          {post.tags.map((tag) => <a class="tag-pill" href={`/tags/${encodeURIComponent(tag)}/`}>#{tag}</a>)}
+        </div>
+      )}
+
+      <div class="post-nav">
+        {prev ? (
+          <a href={`/posts/${prev.slug}/`}><small>← 上一篇</small><strong>{prev.title}</strong></a>
+        ) : <div></div>}
+        {next ? (
+          <a href={`/posts/${next.slug}/`} style="text-align:right;"><small>下一篇 →</small><strong>{next.title}</strong></a>
+        ) : <div></div>}
+      </div>
+
+      {related.length > 0 && (
+        <section>
+          <div class="section-head"><h2 class="section-title">相关推荐</h2></div>
+          <div class="post-grid">
+            {related.map((item) => <PostCard post={item} showExcerpt={false} />)}
+          </div>
+        </section>
+      )}
+    </footer>
+  </article>
+
+  <script>
+    document.getElementById('copy-link')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      try {
+        await navigator.clipboard.writeText(location.href);
+        btn.textContent = '✓ 已复制链接';
+      } catch {
+        btn.textContent = '复制失败，请手动复制地址栏';
+      }
+      setTimeout(() => { btn.textContent = '🔗 复制本文链接'; }, 2000);
+    });
+  </script>
+</BaseLayout>

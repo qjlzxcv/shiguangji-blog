@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Sidebar from '../../components/Sidebar.astro';
+import { allPosts, formatDate } from '../../lib/posts';
+
+const years = [...new Set(allPosts.map((p) => p.year))].sort((a, b) => b.localeCompare(a));
+---
+
+<BaseLayout title="归档" activeNav="归档">
+  <div class="surface-card section-pad">
+    <div class="section-head">
+      <h1 class="section-title">时间归档</h1>
+      <span style="font-size:.84rem;color:var(--ink-3);">共 {allPosts.length} 篇 · {years.length} 个年份</span>
+    </div>
+    <div class="two-col">
+      <div>
+        {years.map((year) => (
+          <section class="archive-year">
+            <h2 class="archive-year-title">{year}</h2>
+            <ul class="archive-list">
+              {allPosts.filter((p) => p.year === year).map((post) => (
+                <li>
+                  <time datetime={post.date}>{formatDate(post.date)}</time>
+                  <a href={`/posts/${post.slug}/`}>{post.title}</a>
+                  <span class="archive-cat">{post.category}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+</BaseLayout>

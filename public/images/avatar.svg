@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d6f5e3"/>
+      <stop offset="50%" stop-color="#c7ebf7"/>
+      <stop offset="100%" stop-color="#ffe2ea"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#62d6a6"/>
+      <stop offset="100%" stop-color="#2aa880"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <circle cx="48" cy="52" r="6" fill="#fff" opacity=".8"/>
+  <circle cx="196" cy="60" r="4" fill="#fff" opacity=".8"/>
+  <path d="M42 188 l4 8 8 4 -8 4 -4 8 -4 -8 -8 -4 8 -4z" fill="#fff" opacity=".85"/>
+  <path d="M198 170 l4 8 8 4 -8 4 -4 8 -4 -8 -8 -4 8 -4z" fill="#fff" opacity=".85"/>
+  <g transform="translate(120 122)" fill="url(#leaf)">
+    <path d="M0 -10 C-14 -44 -48 -38 -40 -10 C-34 6 -10 4 0 -10z"/>
+    <path d="M10 0 C44 -14 38 -48 10 -40 C-6 -34 -4 -10 10 0z"/>
+    <path d="M0 10 C14 44 48 38 40 10 C34 -6 10 -4 0 10z"/>
+    <path d="M-10 0 C-44 14 -38 48 -10 40 C6 34 4 10 -10 0z"/>
+    <circle cx="0" cy="0" r="10" fill="#f7e29b"/>
+  </g>
+  <path d="M120 168 v34 M120 196 q-16 4 -22 18 M120 192 q16 6 20 20" stroke="#2aa880" stroke-width="5" stroke-linecap="round" fill="none"/>
+</svg>

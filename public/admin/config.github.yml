@@ -1,0 +1,32 @@
+# 线上模式：CI/Cloudflare Pages 构建时由 scripts/sync-cms.mjs 自动切换为 config.yml
+backend:
+  name: github
+  repo: qjlzxcv/shiguangji-blog
+  branch: main
+  auth_scope: repo
+
+media_folder: public/images
+public_folder: /images
+
+collections:
+  - name: "posts"
+    label: "文章"
+    label_singular: "文章"
+    folder: "src/content/posts"
+    create: true
+    slug: "{{year}}{{month}}-{{slug}}"
+    summary: "{{title}}"
+    fields:
+      - { label: "标题", name: "title", widget: "string" }
+      - { label: "发布日期", name: "date", widget: "datetime", format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false }
+      - { label: "分类", name: "category", widget: "select", options: ["生活", "阅读", "随想", "工具"] }
+      - label: "标签"
+        name: "tags"
+        widget: "list"
+        allow_add: true
+        field: { label: "标签名", name: "tag", widget: "string" }
+      - { label: "封面图", name: "cover", widget: "image", required: false, choose_url: true }
+      - { label: "摘要", name: "excerpt", widget: "text", required: false }
+      - { label: "设为精选", name: "featured", widget: "boolean", default: false }
+      - { label: "草稿（不发布）", name: "draft", widget: "boolean", default: false }
+      - { label: "正文", name: "body", widget: "markdown" }

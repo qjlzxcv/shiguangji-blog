@@ -1,0 +1,64 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { allPosts } from '../lib/posts';
+
+const index = allPosts.map((p) => ({
+  title: p.title,
+  slug: p.slug,
+  category: p.category,
+  tags: p.tags,
+  excerpt: p.excerpt,
+  date: p.date,
+  text: p.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 3000),
+}));
+---
+
+<BaseLayout title="搜索" activeNav="">
+  <div class="surface-card section-pad">
+    <div class="section-head">
+      <h1 class="section-title">🔍 站内搜索</h1>
+      <span style="font-size:.84rem;color:var(--ink-3);">在 {allPosts.length} 篇文章中寻找</span>
+    </div>
+
+    <div class="search-box">
+      <span>🔎</span>
+      <input id="search-input" type="search" placeholder="输入关键词，试试「记录」「咖啡」「读书」…" autocomplete="off" />
+      <span id="search-count" style="font-size:.8rem;color:var(--ink-3);"></span>
+    </div>
+
+    <div class="search-results" id="search-results"></div>
+    <p id="search-empty" style="display:none;color:var(--ink-3);text-align:center;padding:30px 0;">没有找到相关内容，换个词试试吧 ~</p>
+  </div>
+
+  <script define:vars={{ index }}>
+    const input = document.getElementById('search-input');
+    const results = document.getElementById('search-results');
+    const empty = document.getElementById('search-empty');
+    const count = document.getElementById('search-count');
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function render(q) {
+      const keyword = q.trim().toLowerCase();
+      const list = keyword
+        ? index.filter((item) => `${item.title} ${item.category} ${item.tags.join(' ')} ${item.excerpt} ${item.text}`.toLowerCase().includes(keyword))
+        : index.slice(0, 6);
+      count.textContent = keyword ? `${list.length} 条结果` : '';
+      empty.style.display = list.length ? 'none' : 'block';
+      results.innerHTML = list.map((item) => `
+        <div class="search-item">
+          <a href="/posts/${item.slug}/">
+            <h3>${escapeHtml(item.title)}</h3>
+            <p>${escapeHtml(item.excerpt)}</p>
+            <div class="post-meta"><time>${item.date}</time><span>${escapeHtml(item.category)}</span></div>
+          </a>
+        </div>
+      `).join('');
+    }
+
+    input.addEventListener('input', (e) => render(e.target.value));
+    render('');
+  </script>
+</BaseLayout>

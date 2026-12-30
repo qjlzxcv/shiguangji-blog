@@ -1,0 +1,127 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import { site } from '../lib/site';
+import { allPosts, categories, featuredPosts, totalWords } from '../lib/posts';
+
+const latest = [...allPosts.filter((p) => !p.featured), ...allPosts.filter((p) => p.featured)].slice(0, 4);
+const iconMap: Record<string, string> = {
+  about: '☘', blog: '📝', archive: '🗂', rss: '📡',
+};
+---
+
+<BaseLayout showHero={true} activeNav="首页">
+  <div class="surface-card" id="start">
+    <!-- 站点名片 -->
+    <div class="site-intro">
+      <div class="intro-avatar">
+        <img src={site.avatar} alt={`${site.owner}的头像`} />
+      </div>
+      <div class="intro-info">
+        <h1>{site.name} <span style="font-size:.8rem;font-weight:500;color:var(--ink-3);">/ {site.englishName}</span></h1>
+        <p>{site.description}</p>
+        <div class="intro-meta">
+          <span><strong>{allPosts.length}</strong> 篇文章</span>
+          <span><strong>{categories.length}</strong> 个分类</span>
+          <span><strong>{(totalWords / 1000).toFixed(1)}k</strong> 字记录</span>
+          <span>✦ 持续更新中</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片网格 -->
+    <div class="bento-grid">
+      <a class="bento-card wide tone-mint" href="/about/">
+        <svg class="bento-deco" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+          <g transform="translate(85 85)" fill="#2aa880" opacity=".35">
+            <path d="M0 -8 C-12 -38 -40 -32 -34 -8 C-29 5 -8 3 0 -8z"/>
+            <path d="M8 0 C38 -12 32 -40 8 -34 C-5 -29 -3 -8 8 0z"/>
+            <path d="M0 8 C12 38 40 32 34 8 C29 -5 8 -3 0 8z"/>
+            <path d="M-8 0 C-38 12 -32 40 -8 34 C5 29 3 8 -8 0z"/>
+          </g>
+          <path d="M28 22 l3 6 6 3 -6 3 -3 6 -3 -6 -6 -3 6 -3z" fill="#ffd66b"/>
+        </svg>
+        <div class="bento-icon">☘</div>
+        <div>
+          <h2 class="bento-title">{site.owner} <span style="font-size:.9rem;font-weight:600;">@{site.englishName}</span></h2>
+          <p class="bento-desc">{site.bio} · 用文字和图片，好好过日子</p>
+        </div>
+        <div class="bento-bottom"><span>关于我 · 了解更多</span><span class="bento-arrow">↗</span></div>
+      </a>
+
+      {site.socials.slice(1).map((item, i) => (
+        <a class={`bento-card tone-${item.tone}`} href={item.href}>
+          <div class="bento-icon">{iconMap[item.icon] || '✦'}</div>
+          <div>
+            <h2 class="bento-title">{item.name}</h2>
+            <p class="bento-desc">{item.desc}</p>
+          </div>
+          <div class="bento-bottom"><span>{item.badge}</span><span class="bento-arrow">↗</span></div>
+        </a>
+      ))}
+
+      <a class="bento-card tone-sky" href="/search/">
+        <svg class="bento-deco" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+          <circle cx="92" cy="92" r="42" fill="#fff" opacity=".35"/>
+          <circle cx="92" cy="92" r="22" stroke="#3b82b8" stroke-width="5" opacity=".3"/>
+        </svg>
+        <div class="bento-icon">🔍</div>
+        <div>
+          <h2 class="bento-title">搜索</h2>
+          <p class="bento-desc">在全部文字里找一句话</p>
+        </div>
+        <div class="bento-bottom"><span>立即搜索</span><span class="bento-arrow">↗</span></div>
+      </a>
+
+      <a class="bento-card tone-peach" href="/articles/">
+        <div class="bento-icon">🏷</div>
+        <div>
+          <h2 class="bento-title">全部文章</h2>
+          <p class="bento-desc">按分类慢慢逛</p>
+        </div>
+        <div class="bento-bottom"><span>{allPosts.length} 篇</span><span class="bento-arrow">↗</span></div>
+      </a>
+    </div>
+
+    <!-- 逛逛入口 -->
+    <section class="section-pad">
+      <div class="section-head">
+        <h2 class="section-title">逛逛</h2>
+        <a class="section-more" href="/articles/">按分类浏览 →</a>
+      </div>
+      <div class="tile-row">
+        {site.collections.map((col) => (
+          <a class="tile reveal" href={col.href}>
+            <span class="tile-emoji">{col.icon}</span>
+            <span class="tile-name">{col.name}</span>
+            <span class="tile-desc">{col.desc}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 精选文章 -->
+    {featuredPosts.length > 0 && (
+      <section class="section-pad" style="padding-top:0;">
+        <div class="section-head">
+          <h2 class="section-title">精选文章</h2>
+          <span style="font-size:.82rem;color:var(--ink-3);">✦ 慢慢读</span>
+        </div>
+        <div class="post-grid">
+          {featuredPosts.map((post) => <PostCard post={post} />)}
+        </div>
+      </section>
+    )}
+
+    <!-- 最新文章 -->
+    <section class="section-pad" style="padding-top:0;">
+      <div class="section-head">
+        <h2 class="section-title">最新文章</h2>
+        <a class="section-more" href="/articles/">查看全部 →</a>
+      </div>
+      <div class="post-grid">
+        {latest.map((post) => <PostCard post={post} />)}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

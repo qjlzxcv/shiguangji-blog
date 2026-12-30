@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6e9ff"/><stop offset="100%" stop-color="#e3dcff"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#g)"/>
+  <circle cx="680" cy="80" r="80" fill="#fff" opacity=".35"/>
+  <g transform="translate(400 210) rotate(-5)">
+    <rect x="-170" y="-110" width="340" height="230" rx="16" fill="#fffdf9" stroke="#e4ddf2" stroke-width="3"/>
+    <rect x="-140" y="-80" width="80" height="10" rx="5" fill="#b9a9dd"/>
+    <g stroke="#dcd5ec" stroke-width="4" stroke-linecap="round">
+      <path d="M-140 -45 h260 M-140 -15 h230 M-140 15 h250 M-140 45 h190"/>
+    </g>
+    <path d="M95 -78 l5 10 10 5 -10 5 -5 10 -5 -10 -10 -5 10 -5z" fill="#ffc978"/>
+  </g>
+  <g transform="translate(630 290)">
+    <circle cx="0" cy="0" r="34" fill="#fff" opacity=".8"/>
+    <path d="M0 -6 C-8 -26 -28 -22 -24 -6 C-20 2 -6 1 0 -6z M6 0 C26 -8 22 -28 6 -24 C-2 -20 -1 -6 6 0z M0 6 C8 26 28 22 24 6 C20 -2 6 -1 0 6z M-6 0 C-26 8 -22 28 -6 24 C2 20 1 6 -6 0z" fill="#8ed2af"/>
+  </g>
+</svg>

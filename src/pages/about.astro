@@ -1,0 +1,52 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../lib/site';
+import { allPosts, categories, totalWords } from '../lib/posts';
+---
+
+<BaseLayout title="关于我" activeNav="关于">
+  <div class="surface-card">
+    <div class="about-hero">
+      <img src={site.avatar} alt={site.owner} />
+      <h1>你好，我是{site.owner} 👋</h1>
+      <p>{site.bio} · {site.motto}</p>
+    </div>
+
+    <div class="section-pad" style="padding-top:8px;">
+      <div class="prose" style="max-width:720px;margin:0 auto 24px;">
+        <p>欢迎来到 {site.name}。这里是我给自己留的一间小屋，用来安放文字、图片和一些还没想清楚的想法。</p>
+        <p>不追热点，也不急着给谁一个答案。写下来的东西，多半是关于日常、读书、走过的路，以及偶尔冒出来的念头。如果某一段文字恰好陪你度过了几分钟，那就再好不过了。</p>
+        <blockquote>相信记录的力量。它让我们确认：这段时间，我认真活过。</blockquote>
+      </div>
+
+      <div class="info-cards">
+        <div class="info-card">
+          <h3>🌱 这里写什么</h3>
+          <ul>
+            <li>生活手记：日常里的小确幸</li>
+            <li>读书观影：书页与路上的风景</li>
+            <li>随想随笔：不成体系的念头</li>
+            <li>效率工具：让日子更顺手的方法</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <h3>📊 站点小档案</h3>
+          <ul>
+            <li>已记录 {allPosts.length} 篇文章</li>
+            <li>分布在 {categories.length} 个分类</li>
+            <li>累计约 {(totalWords / 1000).toFixed(1)}k 字</li>
+            <li>支持 <a href="/rss.xml" style="color:var(--accent-deep);">RSS 订阅</a></li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <h3>🛠 关于这个网站</h3>
+          <p>由 Astro 构建，静态生成、加载轻快。文章与图片通过网页后台写作发布，内容以纯文本保存，随时可导出搬家。</p>
+        </div>
+        <div class="info-card">
+          <h3>💌 打个招呼</h3>
+          <p>如果你也想聊聊文字、生活或任何有趣的事，欢迎通过页面上的链接找到我。慢慢来，不急。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

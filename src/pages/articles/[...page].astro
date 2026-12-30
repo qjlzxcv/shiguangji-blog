@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import Sidebar from '../../components/Sidebar.astro';
+import { allPosts, categories } from '../../lib/posts';
+
+export function getStaticPaths() {
+  const perPage = 6;
+  const total = Math.max(1, Math.ceil(allPosts.length / perPage));
+  return Array.from({ length: total }, (_, i) => ({
+    params: { page: i === 0 ? undefined : String(i + 1) },
+    props: { page: i + 1, total },
+  }));
+}
+
+const { page, total } = Astro.props;
+const perPage = 6;
+const posts = allPosts.slice((page - 1) * perPage, page * perPage);
+
+function pageHref(n: number) {
+  return n === 1 ? '/articles/' : `/articles/${n}/`;
+}
+---
+
+<BaseLayout title="全部文章" activeNav="文章">
+  <div class="surface-card section-pad">
+    <div class="section-head">
+      <h1 class="section-title">全部文章</h1>
+      <span style="font-size:.84rem;color:var(--ink-3);">共 {allPosts.length} 篇</span>
+    </div>
+
+    <div class="filter-bar">
+      <a class="filter-chip active" href="/articles/">全部</a>
+      {categories.map((cat) => (
+        <a class="filter-chip" href={`/categories/${encodeURIComponent(cat.name)}/`}>{cat.name} · {cat.count}</a>
+      ))}
+    </div>
+
+    <div class="two-col">
+      <div>
+        <div class="post-grid">
+          {posts.map((post) => <PostCard post={post} />)}
+        </div>
+        {total > 1 && (
+          <nav class="pagination" aria-label="分页">
+            {page > 1 && <a href={pageHref(page - 1)}>←</a>}
+            {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+              n === page ? <span class="current">{n}</span> : <a href={pageHref(n)}>{n}</a>
+            ))}
+            {page < total && <a href={pageHref(page + 1)}>→</a>}
+          </nav>
+        )}
+      </div>
+      <Sidebar />
+    </div>
+  </div>
+</BaseLayout>
