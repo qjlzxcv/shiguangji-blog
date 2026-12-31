@@ -7,3 +7,7 @@ public/admin/vendor/
 .env
 .env.*
 !.env.example
+
+# 本地开发评论数据（scripts/dev-comments.mjs）
+.data/
+.wrangler/

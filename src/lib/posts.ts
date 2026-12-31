@@ -169,18 +169,6 @@ export function getAdjacentPosts(slug: string): { prev?: Post; next?: Post } {
   };
 }
 
-export function getRelatedPosts(post: Post, limit = 3): Post[] {
-  return allPosts
-    .filter((p) => p.slug !== post.slug)
-    .map((p) => ({
-      post: p,
-      score: (p.category === post.category ? 2 : 0) + p.tags.filter((t) => post.tags.includes(t)).length,
-    }))
-    .sort((a, b) => b.score - a.score || b.post.date.localeCompare(a.post.date))
-    .slice(0, limit)
-    .map((item) => item.post);
-}
-
 export function formatDate(date: string): string {
   const [y, m, d] = date.split('-');
   return `${y}.${m}.${d}`;

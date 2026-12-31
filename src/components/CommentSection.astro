@@ -1,0 +1,328 @@
+---
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+// `astro dev` 对无斜杠路径按 trailingSlash: 'always' 直接返回 404，所以本地走带斜杠的地址；
+// 线上由 Cloudflare Pages Function（functions/api/comments.js）处理 /api/comments。
+const apiBase = import.meta.env.DEV ? '/api/comments/' : '/api/comments';
+---
+
+<section class="comments" id="comments" data-comments data-slug={slug} data-api={apiBase} aria-labelledby="comments-title">
+  <div class="section-head comments-head">
+    <h2 class="section-title" id="comments-title">
+      评论
+      <span class="comments-count" data-comment-count hidden>0</span>
+    </h2>
+    <span class="comments-note">无需登录 · 友善留言</span>
+  </div>
+
+  <div class="comment-list" data-comment-list aria-live="polite">
+    <p class="comment-placeholder">正在加载留言…</p>
+  </div>
+
+  <form class="comment-form" data-comment-form novalidate>
+    <label class="comment-field">
+      <span class="comment-label">昵称</span>
+      <input
+        class="comment-input"
+        type="text"
+        name="nickname"
+        maxlength="20"
+        placeholder="怎么称呼你（可不填）"
+        autocomplete="nickname"
+        data-comment-nickname
+      />
+    </label>
+
+    <label class="comment-field">
+      <span class="comment-label">留言内容</span>
+      <textarea
+        class="comment-textarea"
+        name="content"
+        rows="4"
+        maxlength="800"
+        placeholder="写下你想说的话……"
+        required
+        data-comment-textarea
+      ></textarea>
+    </label>
+
+    <!-- 蜜罐字段：正常访客看不到，机器人填写后会被静默丢弃 -->
+    <div class="comment-honeypot" aria-hidden="true">
+      <label>网站 <input type="text" name="website" tabindex="-1" autocomplete="off" data-comment-website /></label>
+    </div>
+
+    <div class="comment-form-foot">
+      <span class="comment-counter" data-comment-counter>0 / 800</span>
+      <button class="comment-submit" type="submit" data-comment-submit>发表留言</button>
+    </div>
+
+    <p class="comment-status" data-comment-status role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<script>
+  type CommentItem = {
+    id: number;
+    nickname: string;
+    content: string;
+    createdAt: string;
+  };
+
+  type ApiError = {
+    error?: string;
+    message?: string;
+  };
+
+  const MAX_LENGTH = 800;
+
+  function pad(value: number): string {
+    return String(value).padStart(2, '0');
+  }
+
+  function fullTime(iso: string): string {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function relativeTime(iso: string): string {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const diff = Date.now() - date.getTime();
+    if (diff < 60 * 1000) return '刚刚';
+    const minutes = Math.floor(diff / (60 * 1000));
+    if (minutes < 60) return `${minutes} 分钟前`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} 小时前`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days} 天前`;
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  function hueFor(name: string): number {
+    let hash = 0;
+    for (const char of Array.from(name)) {
+      hash = (hash * 31 + (char.codePointAt(0) || 0)) % 360;
+    }
+    return hash;
+  }
+
+  function createCommentItem(comment: CommentItem, animate: boolean): HTMLElement {
+    const item = document.createElement('article');
+    item.className = 'comment-item';
+    if (animate) item.classList.add('comment-item-new');
+    item.dataset.commentId = String(comment.id);
+
+    const nickname = comment.nickname || '匿名访客';
+    const avatar = document.createElement('div');
+    avatar.className = 'comment-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = Array.from(nickname)[0] || '匿';
+    avatar.style.setProperty('--avatar-hue', String(hueFor(nickname)));
+
+    const body = document.createElement('div');
+    body.className = 'comment-body';
+
+    const meta = document.createElement('header');
+    meta.className = 'comment-meta';
+
+    const nick = document.createElement('strong');
+    nick.className = 'comment-nick';
+    nick.textContent = nickname;
+
+    const time = document.createElement('time');
+    time.className = 'comment-time';
+    time.dateTime = comment.createdAt;
+    time.title = fullTime(comment.createdAt);
+    time.textContent = relativeTime(comment.createdAt);
+
+    const text = document.createElement('p');
+    text.className = 'comment-text';
+    text.textContent = comment.content;
+
+    meta.append(nick, time);
+    body.append(meta, text);
+    item.append(avatar, body);
+    return item;
+  }
+
+  function initComments(root: HTMLElement): void {
+    const slug = root.dataset.slug || '';
+    const apiBase = root.dataset.api || '/api/comments';
+    const list = root.querySelector<HTMLElement>('[data-comment-list]');
+    const form = root.querySelector<HTMLFormElement>('[data-comment-form]');
+    const nicknameInput = root.querySelector<HTMLInputElement>('[data-comment-nickname]');
+    const textarea = root.querySelector<HTMLTextAreaElement>('[data-comment-textarea]');
+    const websiteInput = root.querySelector<HTMLInputElement>('[data-comment-website]');
+    const submitBtn = root.querySelector<HTMLButtonElement>('[data-comment-submit]');
+    const counter = root.querySelector<HTMLElement>('[data-comment-counter]');
+    const statusEl = root.querySelector<HTMLElement>('[data-comment-status]');
+    const countEl = root.querySelector<HTMLElement>('[data-comment-count]');
+
+    if (!slug || !list || !form || !nicknameInput || !textarea || !websiteInput || !submitBtn || !counter || !statusEl || !countEl) {
+      return;
+    }
+
+    let submitting = false;
+    let serviceDisabled = false;
+
+    function setStatus(message: string, tone: '' | 'ok' | 'error' = ''): void {
+      statusEl.textContent = message;
+      if (tone) statusEl.dataset.tone = tone;
+      else delete statusEl.dataset.tone;
+    }
+
+    function setCount(total: number): void {
+      countEl.textContent = String(total);
+      countEl.hidden = false;
+    }
+
+    function updateCounter(): void {
+      const length = Array.from(textarea.value).length;
+      counter.textContent = `${length} / ${MAX_LENGTH}`;
+      counter.classList.toggle('is-near-limit', length >= MAX_LENGTH - 40);
+    }
+
+    function showPlaceholder(message: string, withRetry = false): void {
+      const placeholder = document.createElement('p');
+      placeholder.className = 'comment-placeholder';
+      placeholder.textContent = message;
+      if (withRetry) {
+        placeholder.append(document.createElement('br'));
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'comment-retry';
+        retry.textContent = '重新加载';
+        retry.addEventListener('click', () => void loadComments());
+        placeholder.append(retry);
+      }
+      list.replaceChildren(placeholder);
+    }
+
+    function disableForm(reason: string): void {
+      serviceDisabled = true;
+      nicknameInput.disabled = true;
+      textarea.disabled = true;
+      submitBtn.disabled = true;
+      setStatus(reason, 'error');
+    }
+
+    function updateFormAvailability(): void {
+      const length = Array.from(textarea.value).length;
+      submitBtn.disabled = submitting || serviceDisabled || length === 0;
+    }
+
+    function appendComment(comment: CommentItem, animate: boolean): HTMLElement {
+      list.querySelector('.comment-placeholder')?.remove();
+      const item = createCommentItem(comment, animate);
+      list.append(item);
+      setCount(list.querySelectorAll('.comment-item').length);
+      return item;
+    }
+
+    async function loadComments(): Promise<void> {
+      list.setAttribute('aria-busy', 'true');
+      showPlaceholder('正在加载留言…');
+      try {
+        const res = await fetch(`${apiBase}?post=${encodeURIComponent(slug)}`, {
+          headers: { accept: 'application/json' },
+        });
+        if (res.status === 503) {
+          showPlaceholder('评论服务还在路上，晚点再来看看吧 🌙');
+          disableForm('评论服务尚未启用，暂时无法留言。');
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as { comments?: CommentItem[] };
+        const comments = Array.isArray(data.comments) ? data.comments : [];
+        list.replaceChildren();
+        if (comments.length === 0) {
+          showPlaceholder('还没有留言，来做第一个留下脚印的人吧 ✨');
+        } else {
+          const fragment = document.createDocumentFragment();
+          comments.forEach((comment) => fragment.append(createCommentItem(comment, false)));
+          list.append(fragment);
+        }
+        setCount(comments.length);
+      } catch {
+        showPlaceholder('留言加载失败，请稍后再试。', true);
+      } finally {
+        list.removeAttribute('aria-busy');
+      }
+    }
+
+    // 记住上次填写的昵称，省得每次重输
+    try {
+      const savedNickname = localStorage.getItem('blog-comment-nickname');
+      if (savedNickname) nicknameInput.value = savedNickname;
+    } catch {
+      /* 无痕模式等场景忽略 */
+    }
+
+    textarea.addEventListener('input', () => {
+      updateCounter();
+      updateFormAvailability();
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (submitting || serviceDisabled) return;
+
+      const nickname = nicknameInput.value.trim();
+      const content = textarea.value.trim();
+      if (!content) {
+        setStatus('先写点内容再发表吧～', 'error');
+        textarea.focus();
+        return;
+      }
+
+      submitting = true;
+      submitBtn.textContent = '发表中…';
+      updateFormAvailability();
+      setStatus('正在发表…');
+
+      try {
+        const res = await fetch(apiBase, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ post: slug, nickname, content, website: websiteInput.value }),
+        });
+        const data = (await res.json().catch(() => ({}))) as ApiError & { comment?: CommentItem | null };
+
+        if (res.ok) {
+          const added = data.comment ? appendComment(data.comment, true) : null;
+          textarea.value = '';
+          updateCounter();
+          try {
+            if (nickname) localStorage.setItem('blog-comment-nickname', nickname);
+          } catch {
+            /* ignore */
+          }
+          setStatus('留言成功，谢谢你的分享 ✨', 'ok');
+          added?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else if (res.status === 503) {
+          disableForm('评论服务尚未启用，暂时无法留言。');
+        } else if (res.status === 429) {
+          setStatus(data.message || '留言太快啦，休息一会儿再发吧～', 'error');
+        } else {
+          setStatus(data.message || '留言失败，请稍后再试。', 'error');
+        }
+      } catch {
+        setStatus('网络好像开小差了，检查一下连接再试试吧。', 'error');
+      } finally {
+        submitting = false;
+        submitBtn.textContent = '发表留言';
+        updateFormAvailability();
+      }
+    });
+
+    updateCounter();
+    updateFormAvailability();
+    void loadComments();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-comments]').forEach((root) => initComments(root));
+</script>

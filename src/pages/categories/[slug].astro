@@ -1,8 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard.astro';
-import Sidebar from '../../components/Sidebar.astro';
 import { categories, getPostsByCategory } from '../../lib/posts';
+import { Folder } from '@lucide/astro';
 
 export function getStaticPaths() {
   return categories.map((cat) => ({ params: { slug: cat.name }, props: { cat } }));
@@ -15,7 +15,7 @@ const posts = getPostsByCategory(cat.name);
 <BaseLayout title={`分类：${cat.name}`} activeNav="文章">
   <div class="surface-card section-pad">
     <div class="section-head">
-      <h1 class="section-title">📁 {cat.name}</h1>
+      <h1 class="section-title"><Folder size={20} stroke-width={2} /> {cat.name}</h1>
       <span style="font-size:.84rem;color:var(--ink-3);">{posts.length} 篇文章</span>
     </div>
     <div class="filter-bar">
@@ -26,11 +26,8 @@ const posts = getPostsByCategory(cat.name);
         </a>
       ))}
     </div>
-    <div class="two-col">
-      <div class="post-grid">
-        {posts.map((post) => <PostCard post={post} />)}
-      </div>
-      <Sidebar />
+    <div class="post-grid">
+      {posts.map((post) => <PostCard post={post} />)}
     </div>
   </div>
 </BaseLayout>

@@ -1,7 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard.astro';
-import Sidebar from '../../components/Sidebar.astro';
 import { allPosts, categories } from '../../lib/posts';
 
 export function getStaticPaths() {
@@ -36,22 +35,17 @@ function pageHref(n: number) {
       ))}
     </div>
 
-    <div class="two-col">
-      <div>
-        <div class="post-grid">
-          {posts.map((post) => <PostCard post={post} />)}
-        </div>
-        {total > 1 && (
-          <nav class="pagination" aria-label="分页">
-            {page > 1 && <a href={pageHref(page - 1)}>←</a>}
-            {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
-              n === page ? <span class="current">{n}</span> : <a href={pageHref(n)}>{n}</a>
-            ))}
-            {page < total && <a href={pageHref(page + 1)}>→</a>}
-          </nav>
-        )}
-      </div>
-      <Sidebar />
+    <div class="post-grid">
+      {posts.map((post) => <PostCard post={post} />)}
     </div>
+    {total > 1 && (
+      <nav class="pagination" aria-label="分页">
+        {page > 1 && <a href={pageHref(page - 1)}>←</a>}
+        {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+          n === page ? <span class="current">{n}</span> : <a href={pageHref(n)}>{n}</a>
+        ))}
+        {page < total && <a href={pageHref(page + 1)}>→</a>}
+      </nav>
+    )}
   </div>
 </BaseLayout>

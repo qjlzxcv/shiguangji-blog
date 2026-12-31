@@ -1,8 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard.astro';
-import Sidebar from '../../components/Sidebar.astro';
 import { getPostsByTag, tags } from '../../lib/posts';
+import { Tag } from '@lucide/astro';
 
 export function getStaticPaths() {
   return tags.map((tag) => ({ params: { slug: tag.name }, props: { tag } }));
@@ -15,7 +15,7 @@ const posts = getPostsByTag(tag.name);
 <BaseLayout title={`标签：${tag.name}`} activeNav="文章">
   <div class="surface-card section-pad">
     <div class="section-head">
-      <h1 class="section-title">🏷 #{tag.name}</h1>
+      <h1 class="section-title"><Tag size={20} stroke-width={2} /> #{tag.name}</h1>
       <span style="font-size:.84rem;color:var(--ink-3);">{posts.length} 篇文章</span>
     </div>
     <div class="filter-bar">
@@ -25,11 +25,8 @@ const posts = getPostsByTag(tag.name);
         </a>
       ))}
     </div>
-    <div class="two-col">
-      <div class="post-grid">
-        {posts.map((post) => <PostCard post={post} />)}
-      </div>
-      <Sidebar />
+    <div class="post-grid">
+      {posts.map((post) => <PostCard post={post} />)}
     </div>
   </div>
 </BaseLayout>

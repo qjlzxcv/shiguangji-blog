@@ -1,0 +1,1079 @@
+---
+import { createHash } from 'node:crypto';
+import { ADMIN_PASSCODE } from '../lib/admin-auth';
+import { site } from '../lib/site';
+import { Eye, House, Pencil, PenLine, RefreshCw, SquarePen, Trash } from '@lucide/astro';
+
+const expectedHash = createHash('sha256').update(ADMIN_PASSCODE).digest('hex');
+const isDev = import.meta.env.DEV;
+// 线上静态托管时管理面板直接调用 GitHub API（仓库/分支与 public/admin/config.github.yml 保持一致）
+const GITHUB_REPO = 'qjlzxcv/shiguangji-blog';
+const GITHUB_BRANCH = 'main';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>写作后台 · {site.name}</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      [hidden] { display: none !important; }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+
+      /* ---------- 门禁 / 后台基础 ---------- */
+      .admin-gate-body {
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: linear-gradient(160deg, #cfe8ff 0%, #ffe2f0 52%, #fff3dd 100%);
+        color: #2b2545;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      .admin-dash-body {
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f7f2fb;
+        background-image: linear-gradient(160deg, #e9f1ff 0%, #fdeef5 48%, #fff5e8 100%);
+        background-attachment: fixed;
+        color: #2b2545;
+        display: block;
+        padding: 0;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      .admin-cms-body {
+        background: #fff;
+        padding: 0;
+        display: block;
+      }
+
+      /* ---------- 门禁卡片 ---------- */
+      .gate-card {
+        width: min(400px, 100%);
+        background: #fff;
+        border: 1px solid #e2ece7;
+        border-radius: 24px;
+        padding: 36px 32px 28px;
+        text-align: center;
+        box-shadow: 0 18px 50px rgba(17, 62, 55, .1);
+      }
+      .gate-mark {
+        width: 56px; height: 56px;
+        margin: 0 auto 16px;
+        border-radius: 18px;
+        display: grid;
+        place-items: center;
+        font-size: 1.6rem;
+        background: #c93683;
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(201, 54, 131, .22);
+      }
+      .gate-card h1 { margin: 0 0 8px; font-size: 1.35rem; }
+      .gate-card p.sub { margin: 0 0 24px; font-size: .88rem; color: #6d827f; line-height: 1.7; }
+      #gate-form { display: flex; flex-direction: column; gap: 12px; }
+      #passcode {
+        width: 100%;
+        padding: 12px 16px;
+        border: 1px solid #d8e7e1;
+        border-radius: 12px;
+        outline: none;
+        font: inherit;
+        font-size: .96rem;
+        background: #f8fbf9;
+        color: #1c2b2a;
+        transition: border-color .2s, box-shadow .2s;
+      }
+      #passcode:focus { border-color: #29b89e; box-shadow: 0 0 0 3px rgba(41, 184, 158, .14); }
+      #gate-form button {
+        padding: 12px 16px;
+        border: 0;
+        border-radius: 12px;
+        background: #c93683;
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform .18s, background .18s, box-shadow .18s;
+      }
+      #gate-form button:hover { background: #b52b75; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(201, 54, 131, .24); }
+      #gate-form button:active { background: #a12268; transform: translateY(0); box-shadow: none; }
+      .gate-error { min-height: 20px; margin: 10px 0 0; font-size: .82rem; color: #d9536b; }
+      .gate-back { display: inline-block; margin-top: 6px; font-size: .84rem; color: #168e78; text-decoration: none; }
+      .gate-back:hover { text-decoration: underline; }
+
+      /* ---------- 文章管理面板 ---------- */
+      .dash { width: min(940px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0 80px; }
+      .dash-top {
+        display: flex; align-items: center; justify-content: space-between;
+        flex-wrap: wrap; gap: 14px 18px; margin-bottom: 18px;
+      }
+      .dash-brand { display: flex; align-items: center; gap: 12px; }
+      .dash-logo {
+        width: 42px; height: 42px; flex: none;
+        display: grid; place-items: center;
+        border-radius: 13px; background: #c93683; color: #fff;
+        box-shadow: 0 4px 12px rgba(201, 54, 131, .22);
+      }
+      .dash-brand h1 { margin: 0; font-size: 1.4rem; font-weight: 800; letter-spacing: .02em; line-height: 1.3; }
+      .dash-brand p { margin: 0; font-size: .78rem; color: #857e9e; }
+      .dash-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+      .dash-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        padding: 8px 15px; border-radius: 11px;
+        border: 1px solid transparent; background: #fff;
+        font: inherit; font-size: .84rem; font-weight: 700; line-height: 1.4;
+        color: #4a3f63; text-decoration: none; cursor: pointer;
+        transition: background .18s, border-color .18s, color .18s, transform .18s, box-shadow .18s;
+      }
+      .dash-btn.ghost { border-color: #e6d9ee; }
+      .dash-btn.ghost:hover { border-color: #c93683; color: #c93683; background: #fff7fb; }
+      .dash-btn.primary { background: #c93683; color: #fff; box-shadow: 0 4px 12px rgba(201, 54, 131, .22); }
+      .dash-btn.primary:hover { background: #b52b75; transform: translateY(-1px); }
+      .dash-btn.danger { border-color: #f0c9d2; color: #c23856; background: #fff; }
+      .dash-btn.danger:hover:not(:disabled) { background: #fdeef1; border-color: #e39cae; }
+      .dash-btn.danger.solid { background: #d13c5c; border-color: transparent; color: #fff; }
+      .dash-btn.danger.solid:hover:not(:disabled) { background: #b92f4d; }
+      .dash-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
+      .dash-btn:focus-visible, .row-btn:focus-visible, .dash-checkall input:focus-visible, .row-check input:focus-visible {
+        outline: 2px solid #c93683; outline-offset: 2px;
+      }
+
+      .dash-banner {
+        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px;
+        padding: 11px 15px; margin-bottom: 14px;
+        border-radius: 13px; border: 1px solid #f4d9b5; background: #fff8ec;
+        color: #8a5a1c; font-size: .83rem; line-height: 1.6;
+      }
+      .dash-banner.is-error { border-color: #f0c9d2; background: #fdf0f3; color: #a32c48; }
+      .dash-banner-link { color: #c93683; font-weight: 700; text-decoration: none; white-space: nowrap; }
+      .dash-banner-link:hover { text-decoration: underline; }
+
+      .dash-panel {
+        background: rgba(255, 255, 255, .9);
+        border: 1px solid rgba(255, 255, 255, .95);
+        border-radius: 20px;
+        box-shadow: 0 16px 40px rgba(126, 104, 180, .1);
+        padding: 16px 18px 10px;
+        backdrop-filter: blur(12px);
+      }
+      .dash-toolbar {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px;
+        padding-bottom: 12px; border-bottom: 1px dashed #eadff2;
+      }
+      .dash-checkall { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem; font-weight: 600; color: #56496e; cursor: pointer; user-select: none; }
+      .dash-checkall input, .row-check input { width: 16px; height: 16px; accent-color: #c93683; cursor: pointer; margin: 0; }
+      .dash-summary { font-size: .8rem; color: #857e9e; }
+      .dash-spacer { flex: 1; }
+      .dash-tip { margin: 10px 2px 8px; font-size: .76rem; color: #918aa8; }
+
+      .dash-list { list-style: none; margin: 0; padding: 0; }
+      .dash-empty {
+        padding: 34px 16px 38px; text-align: center;
+        display: flex; flex-direction: column; align-items: center; gap: 12px;
+        color: #8e87a6; font-size: .86rem; line-height: 1.8;
+      }
+
+      .post-row {
+        display: flex; align-items: center; gap: 10px;
+        padding: 13px 8px 13px 6px;
+        border-bottom: 1px solid #f2ecf7;
+        border-radius: 10px;
+        transition: background .15s;
+      }
+      .post-row:last-child { border-bottom: 0; }
+      .post-row:hover { background: #fbf6fd; }
+      .post-row.is-selected { background: #fff3f8; }
+      .row-check { flex: none; display: inline-flex; align-items: center; padding: 2px; }
+      .row-main { flex: 1; min-width: 0; }
+      .row-title {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
+        font-size: .94rem; font-weight: 700; color: #2b2545; line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+      .row-badge {
+        flex: none; padding: 1px 8px; border-radius: 999px;
+        background: #fff1e3; border: 1px solid #f3d5b6; color: #a96225;
+        font-size: .68rem; font-weight: 700; letter-spacing: .02em;
+      }
+      .row-meta {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+        margin-top: 3px; font-size: .75rem; color: #8b84a3;
+      }
+      .row-file { font-family: "SFMono-Regular", Consolas, monospace; font-size: .7rem; color: #aba4bf; overflow-wrap: anywhere; }
+      .row-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+      .row-btn {
+        display: inline-flex; align-items: center; gap: 4px;
+        padding: 5px 10px; border-radius: 9px;
+        border: 1px solid #e9dff2; background: #fff;
+        font: inherit; font-size: .76rem; font-weight: 600; line-height: 1.5;
+        color: #5d5177; text-decoration: none; cursor: pointer;
+        transition: border-color .15s, color .15s, background .15s;
+      }
+      .row-btn:hover { border-color: #c93683; color: #c93683; background: #fff7fb; }
+      .row-btn.danger { color: #b73a55; border-color: #f1d3da; }
+      .row-btn.danger:hover { border-color: #e39cae; color: #b32645; background: #fdeef1; }
+
+      /* ---------- 右键菜单 / 确认弹窗 / 提示 ---------- */
+      .ctx-menu {
+        position: fixed; z-index: 500; min-width: 186px; max-width: 260px;
+        padding: 6px; border-radius: 14px;
+        background: #fff; border: 1px solid #ecdfef;
+        box-shadow: 0 18px 44px rgba(50, 30, 80, .2);
+        font-size: .84rem;
+      }
+      .ctx-title {
+        padding: 5px 10px 8px; margin-bottom: 4px;
+        border-bottom: 1px solid #f2ebf8;
+        font-size: .72rem; color: #9a93b3;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .ctx-item {
+        display: flex; align-items: center; gap: 8px;
+        width: 100%; padding: 8px 10px; border: 0; border-radius: 9px;
+        background: transparent; font: inherit; font-weight: 600;
+        color: #3b3357; text-decoration: none; text-align: left; cursor: pointer;
+      }
+      .ctx-item:hover { background: #f9f1fb; color: #c93683; }
+      .ctx-item.danger { color: #c23856; }
+      .ctx-item.danger:hover { background: #fdeef1; color: #b32645; }
+
+      .admin-modal {
+        position: fixed; inset: 0; z-index: 600;
+        display: grid; place-items: center; padding: 22px;
+        background: rgba(25, 16, 40, .42);
+        backdrop-filter: blur(4px);
+      }
+      .admin-modal-card {
+        width: min(430px, 100%);
+        padding: 24px 24px 20px; border-radius: 18px;
+        background: #fff; border: 1px solid #f0e6f6;
+        box-shadow: 0 24px 60px rgba(30, 16, 55, .28);
+      }
+      .admin-modal-card h2 { margin: 0 0 8px; font-size: 1.12rem; color: #2b2545; }
+      .admin-modal-card p { margin: 0 0 12px; font-size: .84rem; color: #6f6889; line-height: 1.75; }
+      .modal-list {
+        list-style: none; margin: 0 0 16px; padding: 8px 12px;
+        max-height: 190px; overflow: auto;
+        border-radius: 12px; border: 1px solid #f0e6f6; background: #fbf8fd;
+        font-size: .82rem; color: #4a4063;
+      }
+      .modal-list li { padding: 4px 0; overflow-wrap: anywhere; }
+      .modal-list li.more { color: #918aa8; }
+      .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+      .admin-toast {
+        position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+        z-index: 700; max-width: calc(100% - 32px);
+        padding: 10px 18px; border-radius: 999px;
+        background: #2b2545; color: #fff;
+        font-size: .84rem; font-weight: 600; line-height: 1.5;
+        box-shadow: 0 12px 30px rgba(25, 16, 40, .28);
+      }
+      .admin-toast[data-tone="error"] { background: #b32645; }
+
+      /* ---------- CMS 内浮动快捷按钮 ---------- */
+      .cms-fabs {
+        position: fixed; right: 18px; bottom: 18px; z-index: 9999;
+        display: flex; align-items: center; gap: 8px;
+      }
+      .cms-fab {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 9px 14px; border-radius: 999px;
+        background: rgba(255, 255, 255, .96); color: #4a3f63;
+        border: 1px solid #e7dcef;
+        font: 600 .82rem/1.4 "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        text-decoration: none;
+        box-shadow: 0 10px 26px rgba(40, 25, 70, .18);
+        transition: transform .18s, box-shadow .18s, border-color .18s, color .18s;
+      }
+      .cms-fab:hover { transform: translateY(-1px); border-color: #c93683; color: #c93683; box-shadow: 0 12px 30px rgba(40, 25, 70, .22); }
+      .cms-fab.strong { background: #c93683; border-color: #c93683; color: #fff; }
+      .cms-fab.strong:hover { background: #b52b75; border-color: #b52b75; color: #fff; }
+
+      @media (max-width: 640px) {
+        .dash { padding-top: 22px; }
+        .dash-panel { padding: 14px 12px 8px; }
+        .post-row { flex-wrap: wrap; row-gap: 8px; }
+        .row-main { flex-basis: calc(100% - 34px); }
+        .row-actions { width: 100%; padding-left: 32px; }
+        .row-btn { padding: 6px 12px; }
+        .cms-fabs { right: 12px; bottom: 12px; }
+      }
+    </style>
+  </head>
+  <body
+    class="admin-gate-body"
+    data-admin-page
+    data-hash={expectedHash}
+    data-mode={isDev ? 'local' : 'github'}
+    data-repo={GITHUB_REPO}
+    data-branch={GITHUB_BRANCH}
+  >
+    <!-- 门禁 -->
+    <div class="gate-card" id="admin-gate" data-hash={expectedHash}>
+      <div class="gate-mark" aria-hidden="true"><PenLine size={26} stroke-width={2} /></div>
+      <h1>作者验证</h1>
+      <p class="sub">写作后台仅对博主开放，请输入通行码继续。</p>
+      <form id="gate-form">
+        <input id="passcode" type="password" autocomplete="current-password" placeholder="输入通行码" required />
+        <button type="submit">进入后台</button>
+      </form>
+      <p class="gate-error" id="gate-error" aria-live="polite"></p>
+      <a class="gate-back" href="/">← 返回博客</a>
+    </div>
+
+    <!-- 文章管理面板（解锁后默认显示，点击修改/新建时再进入 Decap CMS） -->
+    <div class="dash" id="admin-dashboard" hidden>
+      <header class="dash-top">
+        <div class="dash-brand">
+          <span class="dash-logo" aria-hidden="true"><PenLine size={21} stroke-width={2} /></span>
+          <div>
+            <h1>文章管理</h1>
+            <p>{site.name} 的写作后台</p>
+          </div>
+        </div>
+        <div class="dash-actions">
+          <a class="dash-btn ghost" id="dash-home" href="/"><House size={15} stroke-width={2} /> 返回主页</a>
+          <a class="dash-btn primary" id="dash-new" href="#/collections/posts/new"><SquarePen size={15} stroke-width={2} /> 写新文章</a>
+        </div>
+      </header>
+
+      <div class="dash-banner" id="dash-banner" hidden>
+        <span id="dash-banner-text"></span>
+        <a class="dash-banner-link" id="dash-banner-link" href="#/collections/posts/new" hidden>去连接 GitHub</a>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-toolbar">
+          <label class="dash-checkall">
+            <input type="checkbox" id="dash-check-all" />
+            <span>全选</span>
+          </label>
+          <span class="dash-summary" id="dash-summary">正在读取文章…</span>
+          <span class="dash-spacer"></span>
+          <button type="button" class="dash-btn danger" id="dash-bulk-delete" disabled>
+            <Trash size={15} stroke-width={2} /> <span id="dash-bulk-label">删除所选</span>
+          </button>
+        </div>
+        <p class="dash-tip">勾选文章可批量删除；在文章上点右键，可快速修改、查看或删除。</p>
+        <ul class="dash-list" id="dash-list" aria-live="polite"></ul>
+        <div class="dash-empty" id="dash-empty">
+          <span id="dash-empty-text">正在读取文章…</span>
+          <button type="button" class="dash-btn ghost" id="dash-retry" hidden><RefreshCw size={14} stroke-width={2} /> 重新加载</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Decap CMS 挂载点 -->
+    <div id="nc-root"></div>
+
+    <!-- 写文章 / 修改文章时显示的快捷按钮 -->
+    <div class="cms-fabs" id="cms-fabs" hidden>
+      <a class="cms-fab" href="/admin/" id="cms-manage-link"><PenLine size={15} stroke-width={2} /> 文章管理</a>
+      <a class="cms-fab strong" href="/" id="cms-home-link"><House size={15} stroke-width={2} /> 返回主页</a>
+    </div>
+
+    <!-- 文章列表行模板（由脚本克隆） -->
+    <template id="row-template">
+      <li class="post-row">
+        <label class="row-check">
+          <input type="checkbox" class="row-checkbox" />
+          <span class="sr-only">选择文章</span>
+        </label>
+        <div class="row-main">
+          <div class="row-title">
+            <span data-field="title"></span>
+            <span class="row-badge" data-field="draft" hidden>草稿</span>
+          </div>
+          <div class="row-meta">
+            <span data-field="date"></span>
+            <span data-field="category"></span>
+            <span data-field="tags" hidden></span>
+            <span class="row-file" data-field="slug"></span>
+          </div>
+        </div>
+        <div class="row-actions">
+          <a class="row-btn" data-row-action="view" target="_blank" rel="noopener"><Eye size={14} stroke-width={2} /> 查看</a>
+          <a class="row-btn" data-row-action="edit"><Pencil size={14} stroke-width={2} /> 修改</a>
+          <button type="button" class="row-btn danger" data-row-action="delete"><Trash size={14} stroke-width={2} /> 删除</button>
+        </div>
+      </li>
+    </template>
+
+    <!-- 右键菜单 -->
+    <div class="ctx-menu" id="ctx-menu" role="menu" hidden>
+      <div class="ctx-title" id="ctx-title"></div>
+      <button type="button" class="ctx-item" role="menuitem" data-ctx-action="edit"><Pencil size={15} stroke-width={2} /> 修改文章</button>
+      <a class="ctx-item" role="menuitem" data-ctx-action="view" href="#" target="_blank" rel="noopener"><Eye size={15} stroke-width={2} /> 查看文章</a>
+      <button type="button" class="ctx-item danger" role="menuitem" data-ctx-action="delete"><Trash size={15} stroke-width={2} /> 删除文章</button>
+    </div>
+
+    <!-- 删除确认弹窗 -->
+    <div class="admin-modal" id="admin-modal" hidden>
+      <div class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-desc">
+        <h2 id="modal-title">删除文章</h2>
+        <p id="modal-desc"></p>
+        <ul class="modal-list" id="modal-list"></ul>
+        <div class="modal-actions">
+          <button type="button" class="dash-btn ghost" id="modal-cancel">取消</button>
+          <button type="button" class="dash-btn danger solid" id="modal-confirm">确认删除</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="admin-toast" id="admin-toast" role="status" aria-live="polite" hidden></div>
+
+    <script>
+      type PostItem = {
+        slug: string;
+        file: string;
+        title: string;
+        date: string;
+        category: string;
+        tags: string[];
+        draft: boolean;
+        featured: boolean;
+        updatedAt?: string;
+        sha?: string;
+      };
+
+      type DeleteResult = {
+        deleted: string[];
+        failed: { slug: string; reason: string }[];
+      };
+
+      const body = document.body;
+      const expected = body.dataset.hash || '';
+      const adminMode = body.dataset.mode === 'github' ? 'github' : 'local';
+      const repo = body.dataset.repo || '';
+      const branch = body.dataset.branch || 'main';
+      const STORAGE_KEY = 'shiguangji-admin-unlocked';
+      const POSTS_DIR = 'src/content/posts';
+
+      const gate = document.getElementById('admin-gate');
+      const gateForm = document.getElementById('gate-form') as HTMLFormElement | null;
+      const passInput = document.getElementById('passcode') as HTMLInputElement | null;
+      const gateError = document.getElementById('gate-error');
+
+      const dashboard = document.getElementById('admin-dashboard');
+      const cmsFabs = document.getElementById('cms-fabs');
+      const dashList = document.getElementById('dash-list');
+      const dashEmpty = document.getElementById('dash-empty');
+      const dashEmptyText = document.getElementById('dash-empty-text');
+      const dashRetry = document.getElementById('dash-retry') as HTMLButtonElement | null;
+      const dashSummary = document.getElementById('dash-summary');
+      const dashCheckAll = document.getElementById('dash-check-all') as HTMLInputElement | null;
+      const dashBulkDelete = document.getElementById('dash-bulk-delete') as HTMLButtonElement | null;
+      const dashBulkLabel = document.getElementById('dash-bulk-label');
+      const dashBanner = document.getElementById('dash-banner');
+      const dashBannerText = document.getElementById('dash-banner-text');
+      const dashBannerLink = document.getElementById('dash-banner-link') as HTMLAnchorElement | null;
+      const rowTemplate = document.getElementById('row-template') as HTMLTemplateElement | null;
+
+      const ctxMenu = document.getElementById('ctx-menu');
+      const ctxTitle = document.getElementById('ctx-title');
+      const ctxView = ctxMenu?.querySelector<HTMLAnchorElement>('[data-ctx-action="view"]') || null;
+
+      const modal = document.getElementById('admin-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalDesc = document.getElementById('modal-desc');
+      const modalList = document.getElementById('modal-list');
+      const modalCancel = document.getElementById('modal-cancel');
+      const modalConfirm = document.getElementById('modal-confirm') as HTMLButtonElement | null;
+      const toast = document.getElementById('admin-toast');
+
+      let unlocked = false;
+      let cmsLoaded = false;
+      let posts: PostItem[] = [];
+      const selected = new Set<string>();
+      let pendingDelete: string[] = [];
+      let deleting = false;
+      let ctxSlug: string | null = null;
+      let toastTimer: number | undefined;
+
+      function isCmsHash(): boolean {
+        return /^#\/collections\//.test(location.hash);
+      }
+
+      /* ---------------- 视图切换 ---------------- */
+      function showDashboard(): void {
+        body.classList.remove('admin-gate-body', 'admin-cms-body');
+        body.classList.add('admin-dash-body');
+        gate?.remove();
+        if (cmsFabs) cmsFabs.hidden = true;
+        if (dashboard) dashboard.hidden = false;
+        void loadPosts();
+      }
+
+      function loadCms(): void {
+        if (cmsLoaded) return;
+        cmsLoaded = true;
+        gate?.remove();
+        if (dashboard) dashboard.hidden = true;
+        hideContextMenu();
+        body.classList.remove('admin-gate-body', 'admin-dash-body');
+        body.classList.add('admin-cms-body');
+        if (cmsFabs) cmsFabs.hidden = false;
+
+        if (!document.getElementById('cms-stylesheet')) {
+          const link = document.createElement('link');
+          link.id = 'cms-stylesheet';
+          link.rel = 'stylesheet';
+          link.href = '/admin/vendor/cms.css';
+          document.head.appendChild(link);
+        }
+        if (!document.getElementById('decap-cms-script')) {
+          const script = document.createElement('script');
+          script.id = 'decap-cms-script';
+          script.src = '/admin/vendor/decap-cms.js';
+          document.body.appendChild(script);
+        }
+      }
+
+      function enter(): void {
+        if (isCmsHash()) loadCms();
+        else showDashboard();
+      }
+
+      /* ---------------- 门禁 ---------------- */
+      async function sha256(text: string): Promise<string> {
+        const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(bytes)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      gateForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!passInput || !gateError) return;
+        const ok = (await sha256(passInput.value)) === expected;
+        if (ok) {
+          gateError.textContent = '';
+          unlocked = true;
+          localStorage.setItem(STORAGE_KEY, expected);
+          enter();
+        } else {
+          gateError.textContent = '通行码不正确，请重试。';
+          passInput.select();
+        }
+      });
+
+      window.addEventListener('hashchange', () => {
+        if (!unlocked) return;
+        if (isCmsHash()) {
+          loadCms();
+        } else if (cmsLoaded) {
+          location.reload();
+        }
+      });
+
+      /* ---------------- 提示 / 弹窗 / 右键菜单 ---------------- */
+      function showToast(message: string, tone: 'ok' | 'error' = 'ok'): void {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.dataset.tone = tone;
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3400);
+      }
+
+      function showBanner(message: string, options: { linkText?: string; linkHref?: string; linkHidden?: boolean; tone?: 'info' | 'error' } = {}): void {
+        if (!dashBanner || !dashBannerText) return;
+        dashBannerText.textContent = message;
+        dashBanner.classList.toggle('is-error', options.tone === 'error');
+        if (dashBannerLink) {
+          dashBannerLink.hidden = options.linkHidden !== false;
+          if (options.linkText) dashBannerLink.textContent = options.linkText;
+          if (options.linkHref) dashBannerLink.setAttribute('href', options.linkHref);
+        }
+        dashBanner.hidden = false;
+      }
+
+      function hideBanner(): void {
+        if (!dashBanner) return;
+        dashBanner.hidden = true;
+        dashBanner.classList.remove('is-error');
+      }
+
+      function setEmptyState(message: string, showRetry: boolean): void {
+        if (dashEmptyText) dashEmptyText.textContent = message;
+        if (dashEmpty) dashEmpty.hidden = false;
+        if (dashRetry) dashRetry.hidden = !showRetry;
+      }
+
+      function hideContextMenu(): void {
+        if (ctxMenu) ctxMenu.hidden = true;
+        ctxSlug = null;
+      }
+
+      function openContextMenu(clientX: number, clientY: number, post: PostItem): void {
+        if (!ctxMenu || !ctxTitle) return;
+        ctxSlug = post.slug;
+        ctxTitle.textContent = post.title;
+        if (ctxView) ctxView.setAttribute('href', `/posts/${encodeURIComponent(post.slug)}/`);
+        ctxMenu.hidden = false;
+        const rect = ctxMenu.getBoundingClientRect();
+        const x = Math.min(clientX, window.innerWidth - rect.width - 10);
+        const y = Math.min(clientY, window.innerHeight - rect.height - 10);
+        ctxMenu.style.left = `${Math.max(8, x)}px`;
+        ctxMenu.style.top = `${Math.max(8, y)}px`;
+      }
+
+      function openDeleteModal(slugs: string[]): void {
+        const targets = posts.filter((post) => slugs.includes(post.slug));
+        if (!targets.length || !modal || !modalTitle || !modalDesc || !modalList) return;
+        pendingDelete = targets.map((post) => post.slug);
+        modalTitle.textContent = targets.length === 1 ? '删除这篇文章？' : `删除选中的 ${targets.length} 篇文章？`;
+        modalDesc.textContent = adminMode === 'github'
+          ? '删除会直接提交到 GitHub 仓库，线上重新部署后生效，且无法撤销。'
+          : '文章文件会从 src/content/posts 中移除，且无法撤销。';
+        modalList.replaceChildren();
+        targets.slice(0, 8).forEach((post) => {
+          const li = document.createElement('li');
+          li.textContent = `《${post.title}》`;
+          modalList.appendChild(li);
+        });
+        if (targets.length > 8) {
+          const more = document.createElement('li');
+          more.className = 'more';
+          more.textContent = `…… 另外 ${targets.length - 8} 篇`;
+          modalList.appendChild(more);
+        }
+        modal.hidden = false;
+        modalCancel?.focus();
+      }
+
+      function closeDeleteModal(): void {
+        if (!modal) return;
+        modal.hidden = true;
+        pendingDelete = [];
+      }
+
+      /* ---------------- 读取 / 删除 ---------------- */
+      async function fetchLocalPosts(): Promise<PostItem[]> {
+        const res = await fetch('/api/admin/posts/', {
+          headers: { accept: 'application/json', 'x-admin-key': expected },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || '读取文章列表失败');
+        return Array.isArray(data.posts) ? data.posts : [];
+      }
+
+      function getGithubToken(): string {
+        try {
+          const raw = localStorage.getItem('decap-cms-user');
+          if (!raw) return '';
+          const user = JSON.parse(raw);
+          if (!user) return '';
+          if (typeof user.token === 'string' && user.token) return user.token;
+          return typeof user.access_token === 'string' ? user.access_token : '';
+        } catch {
+          return '';
+        }
+      }
+
+      async function githubFetch(path: string, init: RequestInit = {}): Promise<Response> {
+        const token = getGithubToken();
+        if (!token) throw Object.assign(new Error('尚未连接 GitHub 授权'), { code: 'NO_TOKEN' });
+        const headers = new Headers(init.headers || {});
+        headers.set('Accept', 'application/vnd.github+json');
+        headers.set('Authorization', `Bearer ${token}`);
+        headers.set('X-GitHub-Api-Version', '2022-11-28');
+        return fetch(`https://api.github.com${path}`, { ...init, headers });
+      }
+
+      function encodeGithubPath(path: string): string {
+        return path.split('/').map(encodeURIComponent).join('/');
+      }
+
+      function stripQuotes(value: string): string {
+        const text = value.trim();
+        if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+          return text.slice(1, -1).replace(/\\(["'])/g, '$1');
+        }
+        return text;
+      }
+
+      function decodeBase64Utf8(base64: string): string {
+        const clean = base64.replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+
+      function parseGithubPost(fileName: string, raw: string, sha?: string): PostItem {
+        const slug = fileName.replace(/\.md$/i, '');
+        const data: Record<string, string | boolean | string[]> = {};
+        const match = raw.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
+        if (match) {
+          let listKey = '';
+          for (const line of match[1].split(/\r?\n/)) {
+            if (listKey && /^\s*-\s+/.test(line)) {
+              (data[listKey] as string[]).push(stripQuotes(line.replace(/^\s*-\s+/, '')));
+              continue;
+            }
+            listKey = '';
+            const pair = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+            if (!pair) continue;
+            const key = pair[1];
+            const value = pair[2].trim();
+            if (value === '') {
+              data[key] = [];
+              listKey = key;
+            } else if (value.startsWith('[') && value.endsWith(']')) {
+              data[key] = value.slice(1, -1).split(',').map((item) => stripQuotes(item)).filter(Boolean);
+            } else if (value === 'true' || value === 'false') {
+              data[key] = value === 'true';
+            } else {
+              data[key] = stripQuotes(value);
+            }
+          }
+        }
+        const tags = Array.isArray(data.tags) ? (data.tags as string[]) : [];
+        return {
+          slug,
+          file: fileName,
+          title: typeof data.title === 'string' && data.title ? data.title : slug,
+          date: typeof data.date === 'string' ? data.date.slice(0, 10) : '',
+          category: typeof data.category === 'string' && data.category ? data.category : '未分类',
+          tags,
+          draft: data.draft === true,
+          featured: data.featured === true,
+          sha,
+        };
+      }
+
+      async function fetchGithubPosts(): Promise<PostItem[]> {
+        const dirRes = await githubFetch(`/repos/${repo}/contents/${POSTS_DIR}?ref=${encodeURIComponent(branch)}`);
+        if (dirRes.status === 401 || dirRes.status === 403) throw Object.assign(new Error('GitHub 授权已失效'), { code: 'NO_TOKEN' });
+        if (!dirRes.ok) throw new Error('无法读取 GitHub 仓库中的文章');
+        const entries = await dirRes.json();
+        const files = (Array.isArray(entries) ? entries : []).filter(
+          (item: { type?: string; name?: string }) => item.type === 'file' && typeof item.name === 'string' && /\.md$/i.test(item.name),
+        );
+        const posts = await Promise.all(
+          files.map(async (file: { name: string; path: string; sha?: string }) => {
+            try {
+              const res = await githubFetch(`/repos/${repo}/contents/${encodeGithubPath(file.path)}?ref=${encodeURIComponent(branch)}`);
+              if (!res.ok) return parseGithubPost(file.name, '', file.sha);
+              const json = await res.json();
+              return parseGithubPost(file.name, decodeBase64Utf8(json.content || ''), json.sha || file.sha);
+            } catch {
+              return parseGithubPost(file.name, '', file.sha);
+            }
+          }),
+        );
+        posts.sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug));
+        return posts;
+      }
+
+      async function deletePosts(slugs: string[]): Promise<DeleteResult> {
+        if (adminMode === 'local') {
+          const res = await fetch('/api/admin/posts/delete/', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-admin-key': expected },
+            body: JSON.stringify({ slugs }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || '删除失败，请稍后再试');
+          return {
+            deleted: Array.isArray(data.deleted) ? data.deleted : [],
+            failed: Array.isArray(data.failed) ? data.failed : [],
+          };
+        }
+
+        const token = getGithubToken();
+        if (!token) throw new Error('请先点击「写新文章」完成 GitHub 授权，再回来删除文章');
+        const deleted: string[] = [];
+        const failed: { slug: string; reason: string }[] = [];
+        for (const slug of slugs) {
+          const post = posts.find((item) => item.slug === slug);
+          if (!post) {
+            failed.push({ slug, reason: 'not_found' });
+            continue;
+          }
+          try {
+            const filePath = `${POSTS_DIR}/${post.file || `${slug}.md`}`;
+            let sha = post.sha;
+            if (!sha) {
+              const info = await githubFetch(`/repos/${repo}/contents/${encodeGithubPath(filePath)}?ref=${encodeURIComponent(branch)}`);
+              if (!info.ok) throw new Error('not_found');
+              sha = (await info.json()).sha;
+            }
+            const res = await githubFetch(`/repos/${repo}/contents/${encodeGithubPath(filePath)}`, {
+              method: 'DELETE',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ message: `chore: delete post ${slug}`, sha, branch }),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            deleted.push(slug);
+          } catch {
+            failed.push({ slug, reason: 'delete_failed' });
+          }
+        }
+        return { deleted, failed };
+      }
+
+      /* ---------------- 列表渲染 ---------------- */
+      function createRow(post: PostItem): HTMLElement | null {
+        if (!rowTemplate) return null;
+        const fragment = rowTemplate.content.cloneNode(true) as DocumentFragment;
+        const row = fragment.querySelector<HTMLElement>('.post-row');
+        if (!row) return null;
+        row.dataset.slug = post.slug;
+        const setField = (name: string, value: string) => {
+          const el = row.querySelector<HTMLElement>(`[data-field="${name}"]`);
+          if (el) el.textContent = value;
+        };
+        setField('title', post.title);
+        setField('date', post.date || '未设置日期');
+        setField('category', post.category || '未分类');
+        setField('slug', post.file || post.slug);
+        const tagsEl = row.querySelector<HTMLElement>('[data-field="tags"]');
+        if (tagsEl) {
+          if (post.tags && post.tags.length) {
+            tagsEl.textContent = post.tags.map((tag) => `#${tag}`).join(' ');
+            tagsEl.hidden = false;
+          } else {
+            tagsEl.hidden = true;
+          }
+        }
+        const draftEl = row.querySelector<HTMLElement>('[data-field="draft"]');
+        if (draftEl) draftEl.hidden = !post.draft;
+
+        const viewLink = row.querySelector<HTMLAnchorElement>('[data-row-action="view"]');
+        if (viewLink) viewLink.setAttribute('href', `/posts/${encodeURIComponent(post.slug)}/`);
+        const editLink = row.querySelector<HTMLAnchorElement>('[data-row-action="edit"]');
+        if (editLink) editLink.setAttribute('href', `#/collections/posts/entries/${encodeURIComponent(post.slug)}`);
+        const checkbox = row.querySelector<HTMLInputElement>('.row-checkbox');
+        if (checkbox) {
+          checkbox.checked = selected.has(post.slug);
+          checkbox.setAttribute('aria-label', `选择《${post.title}》`);
+        }
+        if (selected.has(post.slug)) row.classList.add('is-selected');
+        return row;
+      }
+
+      function syncSelectionUI(): void {
+        const rows = dashList ? Array.from(dashList.querySelectorAll<HTMLElement>('.post-row')) : [];
+        rows.forEach((row) => {
+          const slug = row.dataset.slug || '';
+          const checked = selected.has(slug);
+          row.classList.toggle('is-selected', checked);
+          const box = row.querySelector<HTMLInputElement>('.row-checkbox');
+          if (box) box.checked = checked;
+        });
+        const total = posts.length;
+        const count = selected.size;
+        if (dashSummary) {
+          dashSummary.textContent = total === 0
+            ? ''
+            : count > 0
+              ? `共 ${total} 篇文章 · 已选 ${count} 篇`
+              : `共 ${total} 篇文章`;
+        }
+        if (dashBulkDelete) dashBulkDelete.disabled = count === 0 || deleting;
+        if (dashBulkLabel) dashBulkLabel.textContent = count > 0 ? `删除所选（${count}）` : '删除所选';
+        if (dashCheckAll) {
+          dashCheckAll.disabled = total === 0 || deleting;
+          dashCheckAll.checked = total > 0 && count === total;
+          dashCheckAll.indeterminate = count > 0 && count < total;
+        }
+      }
+
+      function renderPosts(): void {
+        if (!dashList) return;
+        dashList.replaceChildren();
+        if (!posts.length) {
+          syncSelectionUI();
+          return;
+        }
+        if (dashEmpty) dashEmpty.hidden = true;
+        const fragment = document.createDocumentFragment();
+        posts.forEach((post) => {
+          const row = createRow(post);
+          if (row) fragment.appendChild(row);
+        });
+        dashList.appendChild(fragment);
+        syncSelectionUI();
+      }
+
+      async function loadPosts(): Promise<void> {
+        hideBanner();
+        if (dashList) dashList.replaceChildren();
+        if (dashRetry) dashRetry.hidden = true;
+        setEmptyState('正在读取文章…', false);
+        if (dashSummary) dashSummary.textContent = '正在读取文章…';
+        selected.clear();
+        syncSelectionUI();
+
+        if (adminMode === 'github' && !getGithubToken()) {
+          posts = [];
+          renderPosts();
+          setEmptyState('还没有连接 GitHub 授权，连接后即可在这里管理线上文章。', false);
+          showBanner('线上管理文章需要先连接 GitHub 授权：点击「去连接 GitHub」登录一次，完成后回到本页即可多选或右键删除。', {
+            linkText: '去连接 GitHub →',
+            linkHref: '#/collections/posts/new',
+            linkHidden: false,
+          });
+          if (dashSummary) dashSummary.textContent = '尚未连接 GitHub';
+          return;
+        }
+
+        try {
+          posts = adminMode === 'github' ? await fetchGithubPosts() : await fetchLocalPosts();
+          if (!posts.length) {
+            setEmptyState('还没有文章，点击右上角「写新文章」开始记录吧。', false);
+          } else if (dashEmpty) {
+            dashEmpty.hidden = true;
+          }
+          renderPosts();
+        } catch (error) {
+          posts = [];
+          renderPosts();
+          const err = error as Error & { code?: string };
+          if (err?.code === 'NO_TOKEN') {
+            setEmptyState('GitHub 授权不可用，请重新连接。', false);
+            showBanner('需要重新连接 GitHub 授权后才能管理线上文章。', {
+              linkText: '去连接 GitHub →',
+              linkHref: '#/collections/posts/new',
+              linkHidden: false,
+            });
+          } else {
+            setEmptyState(err?.message || '读取文章列表失败，请稍后再试。', true);
+            if (dashSummary) dashSummary.textContent = '';
+          }
+        }
+      }
+
+      /* ---------------- 事件绑定 ---------------- */
+      dashCheckAll?.addEventListener('change', () => {
+        if (dashCheckAll.checked) posts.forEach((post) => selected.add(post.slug));
+        else selected.clear();
+        syncSelectionUI();
+      });
+
+      dashBulkDelete?.addEventListener('click', () => {
+        if (selected.size === 0) return;
+        openDeleteModal(Array.from(selected));
+      });
+
+      dashRetry?.addEventListener('click', () => {
+        void loadPosts();
+      });
+
+      dashList?.addEventListener('change', (event) => {
+        const target = event.target as HTMLInputElement;
+        if (!target.classList.contains('row-checkbox')) return;
+        const row = target.closest<HTMLElement>('.post-row');
+        const slug = row?.dataset.slug;
+        if (!slug) return;
+        if (target.checked) selected.add(slug);
+        else selected.delete(slug);
+        syncSelectionUI();
+      });
+
+      dashList?.addEventListener('click', (event) => {
+        const target = event.target as HTMLElement;
+        const actionEl = target.closest<HTMLElement>('[data-row-action="delete"]');
+        if (!actionEl) return;
+        const row = actionEl.closest<HTMLElement>('.post-row');
+        const slug = row?.dataset.slug;
+        if (slug) openDeleteModal([slug]);
+      });
+
+      dashList?.addEventListener('contextmenu', (event) => {
+        const target = event.target as HTMLElement;
+        const row = target.closest<HTMLElement>('.post-row');
+        if (!row) return;
+        const slug = row.dataset.slug;
+        const post = posts.find((item) => item.slug === slug);
+        if (!post) return;
+        event.preventDefault();
+        openContextMenu(event.clientX, event.clientY, post);
+      });
+
+      ctxMenu?.addEventListener('click', (event) => {
+        const target = event.target as HTMLElement;
+        const item = target.closest<HTMLElement>('[data-ctx-action]');
+        if (!item) return;
+        const action = item.dataset.ctxAction;
+        const slug = ctxSlug;
+        if (action === 'view') {
+          hideContextMenu();
+          return;
+        }
+        event.preventDefault();
+        hideContextMenu();
+        if (!slug) return;
+        if (action === 'edit') {
+          location.hash = `#/collections/posts/entries/${encodeURIComponent(slug)}`;
+        } else if (action === 'delete') {
+          openDeleteModal([slug]);
+        }
+      });
+
+      document.addEventListener('click', (event) => {
+        if (ctxMenu && !ctxMenu.hidden && !(event.target as HTMLElement).closest('#ctx-menu')) hideContextMenu();
+      });
+      document.addEventListener('scroll', hideContextMenu, true);
+      window.addEventListener('resize', hideContextMenu);
+      window.addEventListener('blur', hideContextMenu);
+
+      modalCancel?.addEventListener('click', closeDeleteModal);
+      modal?.addEventListener('click', (event) => {
+        if (event.target === modal) closeDeleteModal();
+      });
+
+      modalConfirm?.addEventListener('click', async () => {
+        if (deleting || pendingDelete.length === 0) return;
+        const slugs = [...pendingDelete];
+        deleting = true;
+        modalConfirm.disabled = true;
+        modalConfirm.textContent = '删除中…';
+        syncSelectionUI();
+        try {
+          const result = await deletePosts(slugs);
+          if (result.deleted.length) {
+            const removed = new Set(result.deleted);
+            posts = posts.filter((post) => !removed.has(post.slug));
+            removed.forEach((slug) => selected.delete(slug));
+            closeDeleteModal();
+            renderPosts();
+            if (!posts.length) setEmptyState('还没有文章，点击右上角「写新文章」开始记录吧。', false);
+            showToast(`已删除 ${result.deleted.length} 篇文章`);
+          }
+          if (result.failed.length) {
+            showToast(`有 ${result.failed.length} 篇文章删除失败，请重试`, 'error');
+          }
+        } catch (error) {
+          showToast((error as Error)?.message || '删除失败，请稍后再试', 'error');
+        } finally {
+          deleting = false;
+          modalConfirm.disabled = false;
+          modalConfirm.textContent = '确认删除';
+          syncSelectionUI();
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (modal && !modal.hidden) closeDeleteModal();
+        else hideContextMenu();
+      });
+
+      /* ---------------- 启动 ---------------- */
+      if (expected && localStorage.getItem(STORAGE_KEY) === expected) {
+        unlocked = true;
+        enter();
+      } else {
+        passInput?.focus();
+      }
+    </script>
+  </body>
+</html>

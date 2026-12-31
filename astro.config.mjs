@@ -1,4 +1,6 @@
 import { defineConfig } from 'astro/config';
+import { devCommentsPlugin } from './scripts/dev-comments.mjs';
+import { devAdminPlugin } from './scripts/dev-admin.mjs';
 
 export default defineConfig({
   site: 'https://example.pages.dev',
@@ -10,5 +12,6 @@ export default defineConfig({
     build: {
       cssCodeSplit: false,
     },
+    plugins: [devCommentsPlugin(), devAdminPlugin()],
   },
 });

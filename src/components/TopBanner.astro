@@ -1,0 +1,45 @@
+---
+import { navLinks, site } from '../lib/site';
+import { Archive, FileText, House, Sprout } from '@lucide/astro';
+
+interface Props { activeNav?: string }
+const { activeNav = '' } = Astro.props;
+
+const navIcons: Record<string, typeof House> = {
+  首页: House,
+  文章: FileText,
+  归档: Archive,
+  关于: Sprout,
+};
+
+const navItems = navLinks.map((link) => ({
+  ...link,
+  Icon: navIcons[link.label] ?? Sprout,
+}));
+---
+
+<header class="top-banner">
+  <div class="banner-bg" style={`background-image:url('${site.bannerImage}')`} aria-hidden="true"></div>
+  <div class="banner-shade" aria-hidden="true"></div>
+
+  <div class="banner-nav">
+    <nav class="top-nav" aria-label="站点导航">
+      {navItems.map(({ Icon, ...link }) => (
+        <a href={link.href} class={activeNav === link.label ? 'active' : ''}>
+          <span class="top-nav-icon" aria-hidden="true"><Icon size={16} stroke-width={2} /></span>
+          <span>{link.label}</span>
+        </a>
+      ))}
+    </nav>
+  </div>
+
+  <div class="banner-hero">
+    <p class="banner-kicker">✦ WELCOME TO MY BLOG ✦</p>
+    <h1 class="banner-title">{site.motto}</h1>
+    <p class="banner-sub">{site.bio}</p>
+  </div>
+
+  <svg class="banner-wave" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0,28 C180,68 340,4 540,30 C740,56 920,8 1120,32 C1260,48 1360,26 1440,18 L1440,64 L0,64 Z" />
+  </svg>
+</header>

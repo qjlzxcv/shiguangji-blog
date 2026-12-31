@@ -1,0 +1,67 @@
+---
+import { ADMIN_NEW_POST_URL } from '../lib/admin-auth';
+import { allPosts, categories, tags, totalWords } from '../lib/posts';
+import { site } from '../lib/site';
+import { Folder, Moon, PenLine, Search, Sun } from '@lucide/astro';
+---
+
+<aside class="profile-sidebar">
+  <!-- 个人信息名片 -->
+  <div class="profile-card">
+    <div class="profile-cover" aria-hidden="true">
+      <img src={site.heroImage} alt="" />
+    </div>
+    <button class="icon-btn theme-toggle" id="theme-toggle" aria-label="切换主题" title="切换白天 / 夜间模式">
+      <Moon class="theme-icon theme-icon-moon" size={18} stroke-width={1.9} />
+      <Sun class="theme-icon theme-icon-sun" size={18} stroke-width={1.9} />
+    </button>
+    <div class="profile-body">
+      <img class="profile-avatar" src={site.avatar} alt={`${site.owner}的头像`} />
+      <h1 class="profile-name">{site.name}</h1>
+      <p class="profile-sub">{site.englishName} · {site.bio}</p>
+      <div class="profile-stats">
+        <div><strong>{allPosts.length}</strong><span>文章</span></div>
+        <div><strong>{categories.length}</strong><span>分类</span></div>
+        <div><strong>{(totalWords / 1000).toFixed(1)}k</strong><span>字数</span></div>
+      </div>
+      <a class="write-btn" href={ADMIN_NEW_POST_URL} title="作者专用：进入写作后台新建文章">
+        <PenLine size={16} stroke-width={2} /> 写文章
+      </a>
+    </div>
+  </div>
+
+  <!-- 搜索 -->
+  <div class="side-panel">
+    <h2 class="side-title">搜索</h2>
+    <form class="side-search" action="/search/" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索文章…" aria-label="搜索文章" />
+      <button type="submit" aria-label="提交搜索"><Search size={16} stroke-width={2} /></button>
+    </form>
+  </div>
+
+  <!-- 分类 -->
+  <div class="side-panel">
+    <h2 class="side-title">文章分类</h2>
+    <div class="cat-list">
+      {categories.map((cat) => (
+        <a class="cat-item" href={`/categories/${encodeURIComponent(cat.name)}/`}>
+          <span class="cat-name"><Folder size={15} stroke-width={1.9} /> {cat.name}</span><span>{cat.count}</span>
+        </a>
+      ))}
+    </div>
+  </div>
+
+  <!-- 标签云 -->
+  <div class="side-panel">
+    <h2 class="side-title">标签</h2>
+    <div class="tag-cloud">
+      {tags.map((tag) => (
+        <a href={`/tags/${encodeURIComponent(tag.name)}/`}>#{tag.name} <small>{tag.count}</small></a>
+      ))}
+    </div>
+  </div>
+
+  <div class="side-foot">
+    <span>✦ 持续更新中 · 用文字留住此刻</span>
+  </div>
+</aside>
